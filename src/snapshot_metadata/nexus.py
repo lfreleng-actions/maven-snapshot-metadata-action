@@ -19,6 +19,8 @@ MAX_RETRY_DELAY = 60
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 LAYOUTS = {"2": "content/repositories", "3": "repository"}
+# What http.client refuses in a host when it connects (CVE-2019-18348)
+UNSENDABLE_HOST_RE = re.compile(r"[\x00-\x20\x7f]")
 
 
 def repository_base_url(server: str, repository: str, nexus_version: str) -> str:
@@ -40,7 +42,13 @@ def repository_base_url(server: str, repository: str, nexus_version: str) -> str
         _ = parts.hostname.encode("idna")
     except UnicodeError as exc:
         raise ActionError(f"nexus_server has an invalid hostname: {exc}") from exc
-    if parts.username or parts.password:
+    # IDNA passes an ASCII label through unchecked, spaces included
+    if UNSENDABLE_HOST_RE.search(parts.hostname):
+        raise ActionError(
+            "nexus_server has a space or control character in its hostname"
+        )
+    # An empty userinfo ("https://@host") parses as an empty username
+    if "@" in parts.netloc:
         raise ActionError("nexus_server must not embed credentials")
     if parts.scheme == "http" and parts.hostname not in LOOPBACK_HOSTS:
         raise ActionError("nexus_server must use https unless it is loopback")
@@ -50,11 +58,15 @@ def repository_base_url(server: str, repository: str, nexus_version: str) -> str
         raise ActionError(f"repository_name {repository!r} is not valid")
     if nexus_version not in LAYOUTS:
         raise ActionError("nexus_version must be '2' or '3'")
-    base = urllib.parse.urlunsplit(
+    try:
         # http.client sends the path as ASCII and raises on anything
-        # else, so encode a non-ASCII context path here, as a URL would
-        parts._replace(path=urllib.parse.quote(parts.path, safe="/%"))
-    )
+        # else, so encode a non-ASCII context path here, as a URL
+        # would. A lone surrogate, from an input byte that is not
+        # UTF-8, has no encoding at all.
+        path = urllib.parse.quote(parts.path, safe="/%")
+    except UnicodeEncodeError as exc:
+        raise ActionError("nexus_server has a path that is not valid text") from exc
+    base = urllib.parse.urlunsplit(parts._replace(path=path))
     return f"{base}/{LAYOUTS[nexus_version]}/{repository}/"
 
 

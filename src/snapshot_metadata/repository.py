@@ -256,7 +256,8 @@ def _read_record(baseline: Path) -> list[Coordinate]:
     invalid = f"{path} is not a valid coordinates record"
     try:
         entries = cast(object, json.loads(path.read_bytes()))
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
+        # json's decoder recurses once per level of nesting
         raise ActionError(f"{invalid}: {exc}") from exc
     if not isinstance(entries, list):
         raise ActionError(f"{invalid}: it is not a list")
