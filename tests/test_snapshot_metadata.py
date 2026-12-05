@@ -273,7 +273,6 @@ class TestActiveProfiles(unittest.TestCase):
         with self.assertRaisesRegex(ActionError, "unresolved property"):
             _ = parse_active_profiles(listing("org.example:a:jar:${revision}"))
 
-    @unittest.expectedFailure
     def test_an_unresolved_property_is_quoted_printably(self) -> None:
         # The coordinates record is JSON, which can carry a lone
         # surrogate; the step's stdout is strict UTF-8 and would refuse it

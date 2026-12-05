@@ -114,7 +114,7 @@ def _validate(coordinate: Coordinate) -> None:
     for field, (value, pattern) in fields.items():
         if "${" in value:
             raise ActionError(
-                f"{field} '{value}' holds an unresolved property; pass its"
+                f"{field} {value!r} holds an unresolved property; pass its"
                 + " value through maven_args, e.g. -Drevision=1.0.0-SNAPSHOT"
             )
         if not pattern.fullmatch(value) or value in {".", ".."}:
