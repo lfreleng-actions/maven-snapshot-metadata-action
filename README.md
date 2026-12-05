@@ -399,3 +399,24 @@ the suite's real-Maven tests,
 which `RUN_MAVEN_TESTS=1` enables locally. They check that a reactor
 with an `output`-activated profile, or an `artifact` property from any
 source, still lists every module the build sees.
+
+### Fuzzing
+
+Three [Atheris](https://github.com/google/atheris) harnesses fuzz the
+code that reads untrusted text: `tests/fuzz_coordinates.py` covers
+Maven's profile listing and the coordinates record `prune` reads back,
+`tests/fuzz_maven_args.py` covers `maven_args` and `tests/fuzz_nexus.py`
+covers the `nexus_server` URL and the metadata and checksum checks.
+Each states its contract in its docstring and checks it with its own
+model of the expected result, and each ships seed inputs that
+`tests/test_fuzz_harnesses.py` replays in the unit suite without
+Atheris. To fuzz, install Atheris and run a harness from the
+repository root:
+
+```bash
+pip install atheris
+python tests/fuzz_nexus.py -max_total_time=60
+```
+
+`-runs=0` replays the seeds alone, and input files named on the
+command line replay those inputs without fuzzing.
