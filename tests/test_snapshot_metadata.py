@@ -916,14 +916,12 @@ class TestRepositoryUrl(unittest.TestCase):
             repository_base_url("https://n.example.org/na%C3%AFve", "snapshots", "3"),
         )
 
-    @unittest.expectedFailure
     def test_an_unencodable_context_path_is_an_action_error(self) -> None:
         # Python decodes a byte that is not UTF-8 in an input's
         # environment variable to a lone surrogate
         with self.assertRaisesRegex(ActionError, "nexus_server"):
             _ = repository_base_url("https://n.example.org/\udc80", "snapshots", "3")
 
-    @unittest.expectedFailure
     def test_an_empty_userinfo_is_refused(self) -> None:
         # urlsplit reads both as an empty username, which is falsy
         for server in ("https://@n.example.org", "https://:@n.example.org"):
@@ -933,7 +931,6 @@ class TestRepositoryUrl(unittest.TestCase):
             ):
                 _ = repository_base_url(server, "snapshots", "3")
 
-    @unittest.expectedFailure
     def test_a_space_or_control_character_in_the_host_is_refused(self) -> None:
         # IDNA passes ASCII labels through unchecked, but http.client
         # refuses such a host when http_get connects
