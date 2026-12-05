@@ -1418,7 +1418,6 @@ class TestPrune(NexusTestCase):
             ):
                 _ = prune_metadata(self.m2repo, self.baseline)
 
-    @unittest.expectedFailure
     def test_a_coordinates_record_nested_too_deeply_fails(self) -> None:
         # Build code can write the record; json's decoder recurses
         self.fetch_core()
