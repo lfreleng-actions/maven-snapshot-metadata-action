@@ -31,6 +31,7 @@ from snapshot_metadata.coordinates import (
     HELP_PLUGIN,
     Coordinate,
     discover_coordinates,
+    from_record,
     maven_environment,
     parse_active_profiles,
     top_level_group_paths,
@@ -271,6 +272,19 @@ class TestActiveProfiles(unittest.TestCase):
     def test_unresolved_property_is_rejected_with_a_hint(self) -> None:
         with self.assertRaisesRegex(ActionError, "unresolved property"):
             _ = parse_active_profiles(listing("org.example:a:jar:${revision}"))
+
+    def test_an_unresolved_property_is_quoted_printably(self) -> None:
+        # The coordinates record is JSON, which can carry a lone
+        # surrogate; the step's stdout is strict UTF-8 and would refuse it
+        entry = {
+            "groupId": "org.${\udc80}",
+            "artifactId": "a",
+            "version": "1",
+            "packaging": "jar",
+        }
+        with self.assertRaisesRegex(ActionError, "unresolved property") as caught:
+            _ = from_record(entry)
+        self.assertIn("'org.${\\udc80}'", str(caught.exception))
 
     def test_path_traversal_in_a_coordinate_is_rejected(self) -> None:
         with self.assertRaisesRegex(ActionError, "not a valid coordinate"):
@@ -901,6 +915,31 @@ class TestRepositoryUrl(unittest.TestCase):
             repository_base_url("https://n.example.org/na%C3%AFve", "snapshots", "3"),
         )
 
+    def test_an_unencodable_context_path_is_an_action_error(self) -> None:
+        # Python decodes a byte that is not UTF-8 in an input's
+        # environment variable to a lone surrogate
+        with self.assertRaisesRegex(ActionError, "nexus_server"):
+            _ = repository_base_url("https://n.example.org/\udc80", "snapshots", "3")
+
+    def test_an_empty_userinfo_is_refused(self) -> None:
+        # urlsplit reads both as an empty username, which is falsy
+        for server in ("https://@n.example.org", "https://:@n.example.org"):
+            with (
+                self.subTest(server=server),
+                self.assertRaisesRegex(ActionError, "credentials"),
+            ):
+                _ = repository_base_url(server, "snapshots", "3")
+
+    def test_a_space_or_control_character_in_the_host_is_refused(self) -> None:
+        # IDNA passes ASCII labels through unchecked, but http.client
+        # refuses such a host when http_get connects
+        for host in ("n ex.example.org", "n\x01ex.example.org", "n\x7f.org"):
+            with (
+                self.subTest(host=host),
+                self.assertRaisesRegex(ActionError, "hostname"),
+            ):
+                _ = repository_base_url(f"https://{host}/ctx", "snapshots", "3")
+
     def test_internationalised_hostnames_pass(self) -> None:
         url = repository_base_url("https://nexus.exämple.org", "snapshots", "2")
         self.assertIn("exämple", url)
@@ -1378,6 +1417,16 @@ class TestPrune(NexusTestCase):
                 ActionError, "not a valid coordinates record", msg=content
             ):
                 _ = prune_metadata(self.m2repo, self.baseline)
+
+    def test_a_coordinates_record_nested_too_deeply_fails(self) -> None:
+        # Build code can write the record; json's decoder recurses
+        self.fetch_core()
+        depth = 10**6
+        _ = (self.baseline / COORDINATES_RECORD).write_text(
+            "[" * depth + "]" * depth, encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ActionError, "not a valid coordinates record"):
+            _ = prune_metadata(self.m2repo, self.baseline)
 
     def test_recorded_names_ending_in_snapshot_pass(self) -> None:
         # Discovery accepts both, so only the record can tell a recorded
