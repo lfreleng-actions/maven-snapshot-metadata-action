@@ -371,11 +371,22 @@ class TestNexusOracles(unittest.TestCase):
                     fuzz_nexus.fuzz_one(seed)
 
     def test_seeds_catch_an_authority_that_normalises_to_a_delimiter(self) -> None:
-        # Production with urlsplit's NFKC check on the netloc disabled
+        # Production with urlsplit's NFKC check on the netloc disabled.
+        # A seed that is not UTF-8 tests the error text, not the check:
+        # its host or port is refused with the check disabled too.
+        def utf8(seed: bytes) -> bool:
+            try:
+                _ = seed.decode("utf-8")
+            except UnicodeDecodeError:
+                return False
+            return True
+
         normalising = [
             s
             for s in fuzz_nexus.SEEDS
-            if s[:1] == b"\x00" and (b"\xef\xbc" in s or b"\xe2\x84\x80" in s)
+            if s[:1] == b"\x00"
+            and (b"\xef\xbc" in s or b"\xe2\x84\x80" in s)
+            and utf8(s)
         ]
         self.assertEqual(len(normalising), 3)
 

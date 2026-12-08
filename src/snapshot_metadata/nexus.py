@@ -23,6 +23,11 @@ LAYOUTS = {"2": "content/repositories", "3": "repository"}
 UNSENDABLE_HOST_RE = re.compile(r"[\x00-\x20\x7f]")
 
 
+def printable(exc: Exception) -> str:
+    """Exception text stdout can write; urlsplit quotes the raw netloc."""
+    return str(exc).encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def repository_base_url(server: str, repository: str, nexus_version: str) -> str:
     """Build the repository root URL for a Nexus 2 or Nexus 3 server."""
     try:
@@ -32,7 +37,7 @@ def repository_base_url(server: str, repository: str, nexus_version: str) -> str
         parts = urllib.parse.urlsplit(server.strip().rstrip("/"))
         _ = parts.port
     except ValueError as exc:
-        raise ActionError(f"nexus_server is not a valid URL: {exc}") from exc
+        raise ActionError(f"nexus_server is not a valid URL: {printable(exc)}") from exc
     if parts.scheme not in {"http", "https"} or not parts.hostname:
         raise ActionError("nexus_server must be an http(s) URL")
     try:
@@ -41,7 +46,9 @@ def repository_base_url(server: str, repository: str, nexus_version: str) -> str
         # which is not an OSError; check it now, as input
         _ = parts.hostname.encode("idna")
     except UnicodeError as exc:
-        raise ActionError(f"nexus_server has an invalid hostname: {exc}") from exc
+        raise ActionError(
+            f"nexus_server has an invalid hostname: {printable(exc)}"
+        ) from exc
     # IDNA passes an ASCII label through unchecked, spaces included
     if UNSENDABLE_HOST_RE.search(parts.hostname):
         raise ActionError(

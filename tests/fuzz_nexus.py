@@ -400,6 +400,7 @@ SEEDS: tuple[bytes, ...] = (
     b"\x00https://n\x01ex.example.org\x00r\x003",
     b"\x00https://n\xef\xbc\x8fexample.org\x00r\x003",
     b"\x00https://n\xef\xbc\xa0example.org:8443\x00r\x003",
+    b"\x00https://n\xef\xbc\xa0example.o\x84g:84\x033\x00r\x003",
     b"\x00https://\xe2\x84\x80.example.org\x00r\x002",
     b"\x00https://" + b"a" * 64 + b".example.org\x00r\x002",
     b"\x00https://n.example.org\x00..\x003",

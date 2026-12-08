@@ -921,6 +921,14 @@ class TestRepositoryUrl(unittest.TestCase):
         with self.assertRaisesRegex(ActionError, "nexus_server"):
             _ = repository_base_url("https://n.example.org/\udc80", "snapshots", "3")
 
+    def test_an_unencodable_netloc_is_a_printable_action_error(self) -> None:
+        # urlsplit quotes the raw netloc, lone surrogate included, in
+        # its ValueError; the annotation must still encode as UTF-8
+        with self.assertRaisesRegex(ActionError, "nexus_server") as caught:
+            _ = repository_base_url("https://n\uff20example.o\udc84g", "r", "3")
+        # UnicodeEncodeError here means the annotation would not print
+        _ = str(caught.exception).encode("utf-8")
+
     def test_an_empty_userinfo_is_refused(self) -> None:
         # urlsplit reads both as an empty username, which is falsy
         for server in ("https://@n.example.org", "https://:@n.example.org"):
